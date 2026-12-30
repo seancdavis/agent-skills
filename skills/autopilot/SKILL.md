@@ -59,7 +59,7 @@ node "${CLAUDE_PLUGIN_ROOT}/skills/autopilot/scripts/codex-audit.mjs" --lens sec
 - Follow-up passes: add `--context "the developer just changed X to address prior findings; check against history"` so Codex focuses on what changed rather than re-reviewing everything.
 - For a freeform (non-lens) review, pass `--prompt "<text>"` or `--prompt-file <path>` instead of `--lens`.
 
-**Read-only is structural:** the script calls the companion's `task` with **no `--write`**, so the plugin forces `sandbox: "read-only"` / `approvalPolicy: "never"` — Codex cannot edit or even prompt to edit. The lens prompt templates (compact, XML-blocked, one job per run) live in `codex-audit.mjs`; tune them there. The model is left unset so Codex uses your `~/.codex/config.toml` default (pin `gpt-5.5` there if desired); pass `--model`/`--effort` to override.
+**Read-only is structural:** the script calls the companion's `task` with **no `--write`**, so the plugin forces `sandbox: "read-only"` / `approvalPolicy: "never"` — Codex cannot edit or even prompt to edit. The lens prompt templates (compact, XML-blocked, one job per run) live in `codex-audit.mjs`; tune them there. The model is left unset so Codex uses your `~/.codex/config.toml` default; pass `--model`/`--effort` to override.
 
 ## Phase 3 — Triage (this is where you earn your keep)
 

@@ -1,6 +1,6 @@
 ---
 name: review-pr
-description: Adversarial review of someone else's pull request, run as a companion for a human reviewer who does not read the code. Invoke with `/review-pr` (optionally a PR number, URL, or branch) when picking up a PR you didn't write and need to review well and fast. Starts from the problem the PR is meant to solve — read from whatever the PR links to, or asked of you when nothing is — never from the PR's own description. Runs in three gated steps — orient (the problem, the approach, which changes are mechanical and safe to skip, and the author's decisions where your judgment is wanted), review (two independent sides at once: Claude subagents one lens each, and read-only Codex passes on three of the same lenses, with this session judging the delta between them and bringing you everything that needs you in one report once the passes finish), then draft a pending GitHub review whose comments read plainly for people and carry a collapsed section for agents. Only blocking comments are marked; edge cases come to you as a separate batch to pick from. Treats the PR author — increasingly an agent — as the adversary: every claim gets checked against code you actually opened. Checks the branch out and reads it locally rather than pulling files over the network, and treats CI output as the evidence instead of re-running the suite. Leaves the review PENDING, never submits, never pushes, never merges. On your own PR (you're the author, or `/review-pr mine`) it runs the same review without the orientation explainer and prints the findings in-session instead of drafting anything on GitHub.
+description: Adversarial review of someone else's pull request, run as a companion for a human reviewer who does not read the code. Invoke with `/review-pr` (optionally a PR number, URL, or branch) when picking up a PR you didn't write and need to review well and fast. Starts from the problem the PR is meant to solve — read from whatever the PR links to, or asked of you when nothing is — never from the PR's own description. Runs in three gated steps — orient (the problem, the approach, which changes are mechanical and safe to skip, and the author's decisions where your judgment is wanted), review (two independent sides at once: Claude subagents one lens each, and read-only Codex passes on three of the same lenses, with this session judging the delta between them and bringing you everything that needs you in one report once the passes finish), then draft a pending GitHub review whose comments read plainly for people and carry a collapsed section for agents. Only blocking comments are marked; test gaps and edge cases each come to you as their own batch to pick from. Treats the PR author — increasingly an agent — as the adversary: every claim gets checked against code you actually opened. Checks the branch out and reads it locally rather than pulling files over the network, and treats CI output as the evidence instead of re-running the suite. Leaves the review PENDING, never submits, never pushes, never merges. On your own PR (you're the author, or `/review-pr mine`) it runs the same review without the orientation explainer and prints the findings in-session instead of drafting anything on GitHub.
 ---
 
 # Review PR — read it for me, then let me make the calls
@@ -16,7 +16,7 @@ You are reviewing a pull request **someone else wrote**, for a human who is not 
 ## Who does what
 
 - **Orchestrator** — this session (Opus or Fable). Scopes the passes, judges what comes back, and talks to the human. It does not read the whole PR itself and does not review.
-- **Reviewers** — Claude subagents (`Agent`, model `sonnet`), one per lens, reading the checked-out tree.
+- **Reviewers** — Claude subagents (`Agent`), one per lens, reading the checked-out tree. Model `opus` for the problem, correctness, and security lenses, where a missed bug costs the most; `sonnet` for fit and tests.
 - **Second opinion** — Codex, read-only, on three of the same lenses, launched at the same time as the reviewers and from the same branch, without seeing their findings.
 
 The second opinion is **independent, not a checker.** Two reviews that never saw each other produce a delta, and the delta is what's worth the orchestrator's time: what both sides raised is almost certainly real, and what only one side raised is where opening the code actually decides something. A model handed Claude's list and asked to validate it can only shrink that list — it never contributes the finding Claude's lenses missed.
@@ -106,7 +106,7 @@ An unverified finding is worse than no finding — it costs the human trust and 
 - **Read code locally, always.** A diff shows the change; it doesn't show the function it lives in, the callers, or the thing it broke three files over. Grep the checked-out tree, open whole files, follow every symbol you intend to comment on. Pulling file contents through the network one call at a time is slower and costs more for a worse view — the checkout in step 1 exists so you don't do that.
 - **CI is the evidence — don't reproduce it.** If checks ran, use them. The CI file from step 1 carries the results and the failure logs; review _those_, rather than reasoning about what might be wrong or re-running the suite. When a pass needs more — a full log, an artifact, a check's details — the orchestrator fetches it and appends it to the CI file. Reading a log you already have beats spending minutes regenerating it.
 - **The passes don't read this file.** Subagents and Codex only see what they're handed. Every subagent prompt carries the problem and CI files, the definitions in "Where the line is" below, the question rule, the return shape, and the rule: read and search freely, never run tests, builds, installs, or project scripts. Codex gets the same through `codex-review.mjs`.
-- **No CI, or no tests wired to it, is itself a finding** — a non-blocking one.
+- **No CI, or no tests wired to it, is a test gap** — report it in that batch.
 - **Reading is free; executing is not.** Reading and searching the local tree needs no permission. _Running_ anything — the test suite, a build, a script, the app — needs the human's say-so first: name the command and what it would tell you that CI can't, then wait. (This is deliberately open; when a good local-run case shows up, bring it back and we'll write the rule into this file.)
 - **Never write anything.** No pushing, no committing, no editing the branch, no comments or reactions on GitHub. Reading and reporting only, until step 3's pending review.
 
@@ -114,13 +114,13 @@ An unverified finding is worse than no finding — it costs the human trust and 
 
 Mixed reviews fixate: the pass finds one interesting thread, follows it, and the rest slides past. So every pass gets exactly **one lens**, and the two sides run at the same time.
 
-**The Claude side** — one `sonnet` subagent per lens, all five, dispatched together:
+**The Claude side** — one subagent per lens, all five, dispatched together — `opus` for lenses 1–3, `sonnet` for 4 and 5:
 
 1. **Does it solve the problem?** The sharpest lens, and the one generic review skips. Walk the problem file's requirements one at a time against the diff, then the description's claims the same way. Partial implementations pass every other check — code that's _present_ looks fine, and nothing flags what's missing.
 2. **Correctness.** Real bugs, with a concrete failure case. If you can't name inputs that produce the wrong result, you have a suspicion, not a finding.
 3. **Security and data exposure.** Auth boundaries, user-scoped queries, secrets, anything user-supplied reaching a query or a filesystem path.
 4. **Fit.** Does it match how this codebase already does things, or reinvent something that exists? Duplication and convention drift.
-5. **Tests.** Not "are there tests" but "do these tests fail if the code is wrong?" A test that passes against a broken implementation is a finding.
+5. **Tests.** Not "are there tests" but "do these tests fail if the code is wrong?" A test that passes against a broken implementation is a test gap.
 
 **The Codex side** — three of those same lenses, each its own read-only run, launched in the same breath as the subagents so both sides work from the same branch without seeing each other:
 
@@ -134,7 +134,7 @@ Read-only is **structural**: the script calls the Codex companion's `task` with 
 
 Codex doesn't get the other two lenses. Whether the change fits the codebase's conventions, and whether the tests would fail on a broken implementation, both lean on knowing the project — which is where an outside model pays least.
 
-**Both sides return the same shape**, or the comparison can't happen: title; `file:line`, plus any other locations with the same problem; what's wrong in one sentence, in terms of what someone using the product would notice where possible; trigger (the input or steps that produce it); evidence (what was opened and what it showed); blocking (yes or no); edge case (yes or no); confidence 0–1. Then, separately, any intent questions that survived the question rule.
+**Both sides return the same shape**, or the comparison can't happen: title; `file:line`, plus any other locations with the same problem; what's wrong in one sentence, in terms of what someone using the product would notice where possible; trigger (the input or steps that produce it); evidence (what was opened and what it showed); blocking (yes or no); test gap (yes or no); edge case (yes or no); confidence 0–1. Then, separately, any intent questions that survived the question rule.
 
 ### Where the line is
 
@@ -142,9 +142,10 @@ Agents are meticulous. Ask one for feedback and most of what it finds will be ed
 
 - **Blocking** — the PR doesn't solve the problem, breaks the main path for someone using the feature normally, loses or exposes data, or CI is failing. Nothing else is blocking, however good the point.
 - **Edge case** — a failure that someone using the feature normally, the way the problem intends, wouldn't hit, _and_ that's visible and recoverable when they do: an error they can see and retry past. A silent or unrecoverable failure — lost data, wrong data shown with no error, a security hole — is never an edge case, however rare. It's a finding.
+- **Test gap** — a test that's missing, or one that would still pass if the code were wrong, where the code itself holds up as far as anyone checked. If the untested code is actually broken, the bug is the finding and the missing test isn't reported separately. If the problem itself asks for tests, their absence is a finding. A test gap is never blocking.
 - **Finding** — everything else that survives judging.
 
-Edge cases aren't dropped and aren't mixed into the findings. They go in their own batch, each with its trigger, so the human can skim them in one go, keep the few worth raising, and let the rest go. An edge case whose trigger nobody can name isn't verified; leave it out.
+Test gaps and edge cases aren't dropped and aren't mixed into the findings. Each goes in its own batch, so the human can skim it in one go, keep the few worth raising, and ignore the rest. A missing test for an edge case goes with the test gaps. Every test gap names what could break without a test noticing; every edge case names its trigger. An edge case whose trigger nobody can name isn't verified; leave it out.
 
 ### Answer your own questions first
 
@@ -161,7 +162,7 @@ Neither dump goes to the human. Line the two sets up by file and claim, and spen
 - **One side was confidently wrong** — that's evidence about the rest of that pass, not just that finding. Ask what it fixated on, and whether the lens is worth a second run with `--context` naming what it missed.
 - **Neither side raised something you expected** — a file no lens covered, a check that never ran. Absence is a finding; say it.
 
-Then check each survivor against "Where the line is" yourself — the passes' blocking and edge-case calls are claims too — and sort them: blocking findings, other findings, questions, edge cases. The judged list, not either side's output, is what gets reported.
+Then check each survivor against "Where the line is" yourself — the passes' blocking, test-gap, and edge-case calls are claims too — and sort them: blocking findings, other findings, questions, test gaps, edge cases. The judged list, not either side's output, is what gets reported.
 
 ### Skepticism rules
 
@@ -175,10 +176,11 @@ Then check each survivor against "Where the line is" yourself — the passes' bl
 
 Format for the terminal — this follows the Concise output style, and it is not optional:
 
-- **Lead with the button you'd press**, and the one reason why. Request changes if any finding is blocking. Comment if any finding or question needs the author's reply before you'd approve. Otherwise Approve.
-- **Then the items, numbered straight through** so the human can pick by number, in three groups:
+- **Lead with the button you'd press**, and the one reason why. Request changes if any finding is blocking. Comment if any finding or question needs the author's reply before you'd approve. Otherwise Approve. Test gaps and edge cases never change the button.
+- **Then the items, numbered straight through** so the human can pick by number, in four groups, leaving out any that are empty:
   - **Findings** — blocking first, then the rest by weight. Each is the comment's human line as it would be posted, then where it lands: `2. [blocking] Signed-out users can open the billing page. (src/middleware/session.ts:42)`. One line, plain words. No mechanism, no code, no fix.
   - **Questions for you** — the intent questions that survived. The human answers them, or says "ask the author" and the question becomes a comment.
+  - **Test gaps** — one line each, saying what could break unnoticed: `7. Nothing would catch it if signed-out users could reach billing again. (src/middleware/session.test.ts:30)`. Never mention a test gap under Findings.
   - **Edge cases** — one line each with its trigger: `9. An upload over 10 MB shows a blank error; retrying a smaller file works. (src/upload.ts:88)`.
 - **Then stop.** The human picks the numbers to post, answers what they can, and can ask to expand any item first.
 
@@ -186,7 +188,7 @@ Whether a comment gets posted at all is the human's call. They bring context the
 
 ## Step 3 — Draft the review
 
-Compose from the numbers the human picked, plus the questions they sent to the author. Nothing else goes in — not a dropped edge case, and not a dropped comment reworded into the body.
+Compose from the numbers the human picked, plus the questions they sent to the author. Nothing else goes in — not a dropped test gap or edge case, and not a dropped comment reworded into the body.
 
 ### Load the voice first — before writing a word
 
@@ -266,7 +268,7 @@ Every comment has two readers. A person skims it and decides; an agent may act o
 
 **No bold anywhere in the comment.** Bold is the tell that something was rendered rather than typed. Backticks on identifiers are fine, in the agent section; those are how people write code in prose.
 
-Questions the human sent to the author go out as real questions, in the same shape. Edge cases they picked go out as ordinary unmarked comments, trigger in the agent section. Plain words throughout, no ceremony, no "Consider refactoring this to leverage...".
+Questions the human sent to the author go out as real questions, in the same shape. Test gaps and edge cases they picked go out as ordinary unmarked comments, with the untested behavior or the trigger in the agent section. Plain words throughout, no ceremony, no "Consider refactoring this to leverage...".
 
 ### Post it as PENDING
 

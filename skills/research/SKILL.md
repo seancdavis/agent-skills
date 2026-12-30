@@ -1,6 +1,6 @@
 ---
 name: research
-description: Cost-effective broad investigation — surveying a whole codebase for gaps, mapping an unfamiliar area, or answering a question where the *reading* is the expensive part. Invoke with `/research` (naming the target or question) when the work is broad and token-heavy and the goal is to do MORE of it for less. The high-taste orchestrator scopes the question and synthesizes the answer; the breadth — the actual scanning and reading — is delegated to cheap, focused models (Sonnet/Haiku subagents in parallel, or Codex read-only for very broad passes), never done by the expensive orchestrator itself. Reach for this instead of letting the top model read everything and watching tokens evaporate. NOT for a targeted single-file lookup (just read it) and NOT web deep-research (that's a different tool).
+description: Cost-effective broad investigation — surveying a whole codebase for gaps, mapping an unfamiliar area, or answering a question where the *reading* is the expensive part. Invoke with `/research` (naming the target or question) when the work is broad and token-heavy and the goal is to do MORE of it for less. The high-taste orchestrator scopes the question and synthesizes the answer; the breadth — the actual scanning and reading — is delegated to cheap, focused models (Haiku subagents in parallel, Sonnet where the reading takes judgment, or Codex read-only for very broad passes), never done by the expensive orchestrator itself. Reach for this instead of letting the top model read everything and watching tokens evaporate. NOT for a targeted single-file lookup (just read it) and NOT web deep-research (that's a different tool).
 ---
 
 # Research — breadth without the burn
@@ -17,7 +17,7 @@ The orchestrator scopes the question and synthesizes the findings. It does **not
 
 - **Orchestrator** — this session (high-taste). Decomposes the question, dispatches scanners, and synthesizes. Its only heavy lift is the synthesis.
 - **Scanners** — cheap and focused:
-  - **Sonnet / Haiku subagents** (`Agent`, model `sonnet` or `haiku`) run in parallel, one per slice. Default for a decomposable question.
+  - **Haiku subagents** (`Agent`, model `haiku`) run in parallel, one per slice. Default for a decomposable question. Use `sonnet` for a slice where the reading itself takes judgment — weighing whether something is a real gap, not locating or listing it.
   - **Codex, read-only** for a single very broad sweep — generous limits make it well suited to "read across everything once." Reuse `autopilot`'s read-only wrapper (a single, allowlistable command — no `$(…)`/pipe to trip a permission prompt); pass the scan as a freeform prompt instead of a lens:
     ```sh
     node "${CLAUDE_PLUGIN_ROOT}/skills/autopilot/scripts/codex-audit.mjs" --prompt "<scan question>"
@@ -46,7 +46,7 @@ Deliver ranked findings/gaps with pointers, separating what's well-evidenced fro
 
 ## Cost guardrails, in one place
 
-- Scanners are cheap (Sonnet/Haiku) or Codex read-only — **never** an expensive-model fan-out for reading.
+- Scanners are cheap (Haiku by default, Sonnet when a slice needs judgment) or Codex read-only — **never** an expensive-model fan-out for reading.
 - Orchestrator synthesizes; it does not read the corpus.
 - Bound the scanner count; declare any coverage you dropped.
 - Scanners return structured findings, not raw dumps; the orchestrator turns those into an answer.
