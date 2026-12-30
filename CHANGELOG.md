@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 While pre-1.0, `minor` (`0.X.0`) covers new skills, features, and breaking changes;
 `patch` (`0.0.X`) covers fixes and docs.
 
+## [0.11.1] - 2026-12-30
+
+### Changed
+
+- `review-pr` lists test gaps in their own section, so you can skip them the way
+  you can skip edge cases.
+- `review-pr` uses Opus for the checks where a missed bug costs the most: whether
+  the PR solves the problem, correctness, and security.
+- `research` scans with Haiku by default, and Sonnet where the reading takes
+  judgment.
+- `autopilot` no longer suggests an outdated Codex model.
+
 ## [0.11.0] - 2026-11-25
 
 ### Changed
