@@ -129,10 +129,11 @@ Before raising a question, try to answer it yourself from the code, <problem>, g
 </task>${problemBlock}${claimsBlock}${ciBlock}
 <definitions>
 blocking: the change does not solve <problem>, breaks the main path for someone using the feature normally, loses or exposes data, or CI is failing. Nothing else is blocking, however good the point.
+test gap: a test that is missing, or that would still pass if the code were wrong, where the code itself holds up as far as you checked. If the untested code is actually broken, report the bug, not the missing test. If <problem> itself asks for tests, their absence is not a test gap but an ordinary finding. Never blocking.
 edge case: a failure that someone using the feature normally, as <problem> intends, would not hit, AND that is visible and recoverable when hit (an error they can see and retry past). A failure that is silent or unrecoverable — lost data, wrong data shown with no error, a security hole — is never an edge case, however rare.
 </definitions>
 <structured_output_contract>
-Findings ordered by importance. Each on its own, with these fields and no others: title; file:line (and any other locations with the same problem); what is wrong (one sentence, in terms of what someone using the product would notice where possible); trigger (the input or steps that produce it, for anything that fails); evidence (what you opened and what it showed); blocking (yes | no); edge case (yes | no); confidence 0-1.
+Findings ordered by importance. Each on its own, with these fields and no others: title; file:line (and any other locations with the same problem); what is wrong (one sentence, in terms of what someone using the product would notice where possible); trigger (the input or steps that produce it, for anything that fails); evidence (what you opened and what it showed); blocking (yes | no); test gap (yes | no); edge case (yes | no); confidence 0-1.
 Then, separately, any intent questions that survived, one line each with the file:line they concern.
 If there are no findings, say so plainly. No preamble, no fix suggestions.
 </structured_output_contract>
